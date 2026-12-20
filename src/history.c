@@ -78,3 +78,11 @@ void history_redo(History *h, Canvas *canvas)
     canvas_apply_snapshot(canvas, h->cmds[h->cursor].after);
     h->cursor++;
 }
+void history_reset(History *h)
+{
+    for (int i = 0; i < h->count; i++) history_free_command(&h->cmds[i]);
+    free(h->pending);
+    h->pending = NULL;
+    h->count   = 0;
+    h->cursor  = 0;
+}

@@ -1,5 +1,6 @@
 #ifndef UI_H
 #define UI_H
+#define UI_ACTION_COLOR 2
 
 #include <stdbool.h>
 #include "raylib.h"
@@ -29,6 +30,7 @@ typedef struct {
     int      pressedAction;
     bool     undoEnabled;
     bool     redoEnabled;
+    Color    currentColor;
 } UiToolbar;
 
 UiToolbar ui_toolbar_create(void);

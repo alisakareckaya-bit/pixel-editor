@@ -1,5 +1,5 @@
-#include <stddef.h>
 #include "ui.h"
+#include <stddef.h>
 
 #define UI_MARGIN 8
 #define UI_BUTTON_PADDING 14
@@ -11,6 +11,7 @@ UiToolbar ui_toolbar_create(void)
     UiToolbar tb = { 0 };
     tb.selected      = TOOL_PENCIL;
     tb.pressedAction = UI_ACTION_NONE;
+    tb.currentColor  = RED;
     return tb;
 }
 
@@ -39,9 +40,10 @@ static void ui_toolbar_layout(UiToolbar *tb)
         UiButton *b = &tb->buttons[i];
         if (i > 0 && b->kind != tb->buttons[i - 1].kind) x += UI_GROUP_GAP;
 
-        float w = (b->kind == UI_BUTTON_TOOL)
-                ? (float)MeasureText(b->label, 20) + UI_BUTTON_PADDING * 2
-                : (float)UI_ACTION_BUTTON_WIDTH;
+        float w;
+        if (b->kind == UI_BUTTON_TOOL)        w = (float)MeasureText(b->label, 20) + UI_BUTTON_PADDING * 2;
+        else if (b->value == UI_ACTION_COLOR) w = (float)UI_BUTTON_HEIGHT;
+        else                                  w = (float)UI_ACTION_BUTTON_WIDTH;
 
         b->rect = (Rectangle){ x, UI_MARGIN, w, UI_BUTTON_HEIGHT };
         x += w + UI_MARGIN;
@@ -69,6 +71,8 @@ void ui_toolbar_update(UiToolbar *tb)
             tb->pressedAction = UI_ACTION_UNDO;
         } else if (b->value == UI_ACTION_REDO && tb->redoEnabled) {
             tb->pressedAction = UI_ACTION_REDO;
+        } else if (b->value == UI_ACTION_COLOR) {
+            tb->pressedAction = UI_ACTION_COLOR;
         }
     }
 }
@@ -100,7 +104,7 @@ void ui_toolbar_draw(const UiToolbar *tb)
         bool hover = CheckCollisionPointRec(mouse, b->rect);
 
         bool enabled = true;
-        if (b->kind == UI_BUTTON_ACTION) {
+        if (b->kind == UI_BUTTON_ACTION && b->value != UI_ACTION_COLOR) {
             enabled = (b->value == UI_ACTION_UNDO) ? tb->undoEnabled : tb->redoEnabled;
         }
 
@@ -116,6 +120,9 @@ void ui_toolbar_draw(const UiToolbar *tb)
             float tw = (float)MeasureText(b->label, 20);
             DrawText(b->label, (int)(b->rect.x + (b->rect.width - tw) / 2),
                      (int)(b->rect.y + (b->rect.height - 20) / 2 - 2), 20, WHITE);
+        } else if (b->value == UI_ACTION_COLOR) {
+            DrawRectangleRec(b->rect, tb->currentColor);
+            DrawRectangleLinesEx(b->rect, hover ? 2.0f : 1.0f, WHITE);
         } else {
             Color icon = enabled ? WHITE : (Color){ 110, 110, 110, 255 };
             if (b->value == UI_ACTION_UNDO) ui_draw_undo_icon(b->rect, icon);

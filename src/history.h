@@ -28,4 +28,6 @@ bool    history_can_redo(const History *h);
 void    history_undo(History *h, Canvas *canvas);
 void    history_redo(History *h, Canvas *canvas);
 
+void    history_reset(History *h);
+
 #endif

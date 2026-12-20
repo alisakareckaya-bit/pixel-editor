@@ -5,7 +5,9 @@
 #include "tools.h"
 #include "history.h"
 #include "ui.h"
-#include "palette.h"
+#include "animation.h"
+#include "timeline.h"
+#include "colorpicker.h"
 #include "algorithms.h"
 
 #define CANVAS_WIDTH  128
@@ -16,14 +18,17 @@ int main(void)
     InitWindow(1000, 700, "Pixel Editor");
     SetTargetFPS(60);
 
-    Canvas canvas = canvas_create(CANVAS_WIDTH, CANVAS_HEIGHT, WHITE);
-    if (canvas.pixels == NULL) return 1;
+    Animation anim = animation_create(CANVAS_WIDTH, CANVAS_HEIGHT, WHITE);
+    if (anim.frames[0].pixels == NULL) return 1;
 
-    Renderer    renderer = renderer_create(&canvas);
+    Canvas     *canvas   = animation_current(&anim);
+    Renderer    renderer = renderer_create(canvas);
     PencilState pencil   = { 0 };
     ShapeState  shape    = { 0 };
     History     history  = history_create(CANVAS_WIDTH, CANVAS_HEIGHT);
-    Palette     palette  = palette_create();
+    Timeline    timeline = timeline_create(CANVAS_WIDTH, CANVAS_HEIGHT);
+    ColorPicker picker   = colorpicker_create();
+    timeline_sync_frame(&timeline, 0, canvas);
 
     UiToolbar toolbar = ui_toolbar_create();
     ui_toolbar_add_tool(&toolbar, TOOL_PENCIL,  "Pencil");
@@ -33,7 +38,11 @@ int main(void)
     ui_toolbar_add_tool(&toolbar, TOOL_FILL,    "Fill");
     ui_toolbar_add_action(&toolbar, UI_ACTION_UNDO);
     ui_toolbar_add_action(&toolbar, UI_ACTION_REDO);
+    ui_toolbar_add_action(&toolbar, UI_ACTION_COLOR);
     ToolType tool = toolbar.selected;
+
+    Color currentColor = RED;
+    float playTimer = 0.0f;
 
     while (!WindowShouldClose())
     {
@@ -41,24 +50,92 @@ int main(void)
         Vector2 mouseCanvasF = renderer_screen_to_canvas(&renderer, mouseScreen);
         int  cx     = (int)floorf(mouseCanvasF.x);
         int  cy     = (int)floorf(mouseCanvasF.y);
-        bool inside = canvas_in_bounds(&canvas, cx, cy);
+        bool inside = canvas_in_bounds(canvas, cx, cy);
 
-        Color currentColor = palette_current(&palette);
-
-        toolbar.undoEnabled = history_can_undo(&history);
-        toolbar.redoEnabled = history_can_redo(&history);
+        toolbar.currentColor = currentColor;
+        toolbar.undoEnabled = history_can_undo(&history) && !anim.playing;
+        toolbar.redoEnabled = history_can_redo(&history) && !anim.playing;
         ui_toolbar_update(&toolbar);
-        palette_update(&palette);
+        timeline_update(&timeline, &anim);
 
         if (toolbar.selected != tool) tool = toolbar.selected;
 
-        if (toolbar.pressedAction == UI_ACTION_UNDO) history_undo(&history, &canvas);
-        if (toolbar.pressedAction == UI_ACTION_REDO) history_redo(&history, &canvas);
-        if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyPressed(KEY_Z)) history_undo(&history, &canvas);
-        if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyPressed(KEY_Y)) history_redo(&history, &canvas);
+        bool consumeClick = false;
+        bool pickerJustOpened = false;
+
+        if (toolbar.pressedAction == UI_ACTION_COLOR) {
+            if (picker.open) {
+                picker.open = false;
+            } else {
+                colorpicker_open(&picker, currentColor);
+                pickerJustOpened = true;
+            }
+            consumeClick = true;
+        }
+
+        if (picker.open && !pickerJustOpened) {
+            colorpicker_update(&picker, mouseScreen);
+            if (picker.wantClose) {
+                picker.open = false;
+            } else {
+                if (picker.hovered) consumeClick = true;
+                currentColor = colorpicker_color(&picker);
+            }
+        } else if (picker.open) {
+            currentColor = colorpicker_color(&picker);
+        }
+
+        if (!anim.playing) {
+            if (toolbar.pressedAction == UI_ACTION_UNDO) history_undo(&history, canvas);
+            if (toolbar.pressedAction == UI_ACTION_REDO) history_redo(&history, canvas);
+            if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyPressed(KEY_Z)) history_undo(&history, canvas);
+            if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyPressed(KEY_Y)) history_redo(&history, canvas);
+        }
+
+        if (timeline.playClicked) {
+            anim.playing = !anim.playing;
+            playTimer = 0.0f;
+        }
+        if (timeline.fpsDownClicked && anim.fps > 1) anim.fps--;
+        if (timeline.fpsUpClicked && anim.fps < 24) anim.fps++;
+
+        if (anim.playing) {
+            playTimer += GetFrameTime();
+            float interval = 1.0f / (float)anim.fps;
+            while (playTimer >= interval) {
+                playTimer -= interval;
+                anim.current = (anim.current + 1) % anim.count;
+                canvas = animation_current(&anim);
+                history_reset(&history);
+            }
+        }
+
+        bool strokeActive = pencil.active || shape.active;
+
+        if (!strokeActive && !anim.playing) {
+            if (timeline.clickedFrame >= 0 && timeline.clickedFrame != anim.current) {
+                animation_select(&anim, timeline.clickedFrame);
+                canvas = animation_current(&anim);
+                history_reset(&history);
+            }
+            if (timeline.addClicked && animation_add_frame(&anim)) {
+                canvas = animation_current(&anim);
+                history_reset(&history);
+                for (int i = 0; i < anim.count; i++) {
+                    timeline_sync_frame(&timeline, i, animation_frame(&anim, i));
+                }
+            }
+            if (timeline.delClicked && animation_remove_frame(&anim, anim.current)) {
+                canvas = animation_current(&anim);
+                history_reset(&history);
+                for (int i = 0; i < anim.count; i++) {
+                    timeline_sync_frame(&timeline, i, animation_frame(&anim, i));
+                }
+            }
+        }
 
         Vector2 wheel = GetMouseWheelMoveV();
-        if (!toolbar.hovered && !palette.hovered) {
+        if (!toolbar.hovered && !timeline.hovered && !(picker.open && picker.hovered)) {
             if (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)) {
                 if (wheel.y != 0.0f) {
                     renderer_zoom_at(&renderer, mouseScreen, wheel.y > 0 ? 1.1f : 0.9f);
@@ -75,37 +152,40 @@ int main(void)
             renderer.offset.y += delta.y;
         }
 
-        bool canDraw = inside && !toolbar.hovered && !palette.hovered;
+        bool canDraw = inside && !toolbar.hovered && !timeline.hovered &&
+                       !consumeClick && !anim.playing &&
+                       !(picker.open && picker.hovered);
 
         if (canDraw && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
-            history_begin_stroke(&history, &canvas);
+            history_begin_stroke(&history, canvas);
             if (tool == TOOL_PENCIL) {
-                pencil_press(&pencil, &canvas, cx, cy, currentColor);
+                pencil_press(&pencil, canvas, cx, cy, currentColor);
             } else if (tool == TOOL_FILL) {
-                algo_flood_fill(&canvas, cx, cy, currentColor);
-                history_end_stroke(&history, &canvas);
+                algo_flood_fill(canvas, cx, cy, currentColor);
+                history_end_stroke(&history, canvas);
             } else {
-                shape_press(&shape, tool, &canvas, cx, cy);
+                shape_press(&shape, tool, canvas, cx, cy);
             }
         }
         if (canDraw && IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
-            if (tool == TOOL_PENCIL) pencil_move(&pencil, &canvas, cx, cy, currentColor);
-            else                     shape_move(&shape, &canvas, cx, cy, currentColor);
+            if (tool == TOOL_PENCIL) pencil_move(&pencil, canvas, cx, cy, currentColor);
+            else                     shape_move(&shape, canvas, cx, cy, currentColor);
         }
         if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
             bool wasActive = pencil.active || shape.active;
             pencil_release(&pencil);
             shape_release(&shape);
-            if (wasActive) history_end_stroke(&history, &canvas);
+            if (wasActive) history_end_stroke(&history, canvas);
         }
 
-        renderer_sync_texture(&renderer, &canvas);
+        renderer_sync_texture(&renderer, canvas);
+        timeline_sync_frame(&timeline, anim.current, canvas);
 
         BeginDrawing();
         ClearBackground((Color){ 40, 40, 40, 255 });
-        renderer_draw(&renderer, &canvas);
+        renderer_draw(&renderer, canvas);
 
-        if (inside) {
+        if (inside && !anim.playing) {
             Rectangle cell = { renderer.offset.x + cx * renderer.zoom,
                                renderer.offset.y + cy * renderer.zoom,
                                renderer.zoom, renderer.zoom };
@@ -113,18 +193,21 @@ int main(void)
         }
 
         ui_toolbar_draw(&toolbar);
-        palette_draw(&palette);
+        timeline_draw(&timeline, &anim);
 
-        DrawRectangle(10, 66, 24, 24, currentColor);
-        DrawRectangleLinesEx((Rectangle){ 10, 66, 24, 24 }, 1.0f, WHITE);
-        DrawText(TextFormat("zoom: x%.0f | pos: %d,%d | 2 fingers = pan, pinch = zoom, Ctrl+Z/Y = undo/redo",
-                 renderer.zoom, cx, cy), 42, 70, 20, LIGHTGRAY);
+        DrawText(TextFormat("zoom: x%.0f | pos: %d,%d | frame: %d/%d | %s | Ctrl+Z/Y = undo/redo",
+                 renderer.zoom, cx, cy, anim.current + 1, anim.count,
+                 anim.playing ? "PLAYING" : "editing"), 10, 48, 20, LIGHTGRAY);
+
+        colorpicker_draw(&picker);
         EndDrawing();
     }
 
+    colorpicker_free(&picker);
+    timeline_free(&timeline);
     history_free(&history);
     renderer_free(&renderer);
-    canvas_free(&canvas);
+    animation_free(&anim);
     CloseWindow();
     return 0;
 }
