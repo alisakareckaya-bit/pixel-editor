@@ -1,3 +1,4 @@
+#include <string.h>
 #include <stdlib.h>
 #include "canvas.h"
 
@@ -47,4 +48,18 @@ Color canvas_get_pixel(const Canvas *canvas, int x, int y)
         return canvas->pixels[y * canvas->width + x];
     }
     return BLANK;
+}
+
+Color *canvas_make_snapshot(const Canvas *canvas)
+{
+    size_t bytes = (size_t)canvas->width * canvas->height * sizeof(Color);
+    Color *copy = (Color *)malloc(bytes);
+    if (copy != NULL) memcpy(copy, canvas->pixels, bytes);
+    return copy;
+}
+
+void canvas_apply_snapshot(Canvas *canvas, const Color *snapshot)
+{
+    size_t bytes = (size_t)canvas->width * canvas->height * sizeof(Color);
+    memcpy(canvas->pixels, snapshot, bytes);
 }

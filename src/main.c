@@ -4,47 +4,88 @@
 #include "canvas.h"
 #include "renderer.h"
 #include "tools.h"
+#include "history.h"
+#include "ui.h"
 
-#define CANVAS_WIDTH  32
-#define CANVAS_HEIGHT 32
+#define CANVAS_WIDTH  128
+#define CANVAS_HEIGHT 128
 
 int main(void)
 {
     InitWindow(1000, 700, "Pixel Editor");
     SetTargetFPS(60);
 
-    Canvas   canvas   = canvas_create(CANVAS_WIDTH, CANVAS_HEIGHT, WHITE);
+    Canvas canvas = canvas_create(CANVAS_WIDTH, CANVAS_HEIGHT, WHITE);
     if (canvas.pixels == NULL) return 1;
 
     Renderer    renderer = renderer_create(&canvas);
     PencilState pencil   = { 0 };
-    Color       currentColor = RED;
+    LineState   line     = { 0 };
+    History     history  = history_create(CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    UiToolbar toolbar = ui_toolbar_create();
+    ui_toolbar_add_tool(&toolbar, TOOL_PENCIL, "Pencil");
+    ui_toolbar_add_tool(&toolbar, TOOL_LINE,   "Line");
+    ui_toolbar_add_action(&toolbar, UI_ACTION_UNDO);
+    ui_toolbar_add_action(&toolbar, UI_ACTION_REDO);
+    ToolType tool = toolbar.selected;
+
+    Color currentColor = RED;
 
     while (!WindowShouldClose())
     {
-        Vector2 mouseCanvasF = renderer_screen_to_canvas(&renderer, GetMousePosition());
+        Vector2 mouseScreen  = GetMousePosition();
+        Vector2 mouseCanvasF = renderer_screen_to_canvas(&renderer, mouseScreen);
         int  cx     = (int)floorf(mouseCanvasF.x);
         int  cy     = (int)floorf(mouseCanvasF.y);
         bool inside = canvas_in_bounds(&canvas, cx, cy);
 
+        toolbar.undoEnabled = history_can_undo(&history);
+        toolbar.redoEnabled = history_can_redo(&history);
+        ui_toolbar_update(&toolbar);
 
-        float wheel = GetMouseWheelMove();
-        if (wheel != 0.0f) {
-            renderer_zoom_at(&renderer, GetMousePosition(), wheel > 0 ? 1.25f : 0.8f);
+        if (toolbar.selected != tool) tool = toolbar.selected;
+
+        if (toolbar.pressedAction == UI_ACTION_UNDO) history_undo(&history, &canvas);
+        if (toolbar.pressedAction == UI_ACTION_REDO) history_redo(&history, &canvas);
+        if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyPressed(KEY_Z)) history_undo(&history, &canvas);
+        if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyPressed(KEY_Y)) history_redo(&history, &canvas);
+
+        Vector2 wheel = GetMouseWheelMoveV();
+        if (!toolbar.hovered) {
+            if (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)) {
+                if (wheel.y != 0.0f) {
+                    renderer_zoom_at(&renderer, mouseScreen, wheel.y > 0 ? 1.1f : 0.9f);
+                }
+            } else {
+                renderer.offset.x += wheel.x * 32.0f;
+                renderer.offset.y -= wheel.y * 32.0f;
+            }
         }
+
         if (IsMouseButtonDown(MOUSE_MIDDLE_BUTTON)) {
             Vector2 delta = GetMouseDelta();
             renderer.offset.x += delta.x;
             renderer.offset.y += delta.y;
         }
 
-        if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
-            if (inside) pencil_press(&pencil, &canvas, cx, cy, currentColor);
-        } else if (IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
-            pencil_move(&pencil, &canvas, cx, cy, currentColor);
+
+        bool canDraw = inside && !toolbar.hovered;
+
+        if (canDraw && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+            history_begin_stroke(&history, &canvas);
+            if (tool == TOOL_PENCIL) pencil_press(&pencil, &canvas, cx, cy, currentColor);
+            else                     line_press(&line, &canvas, cx, cy);
+        }
+        if (canDraw && IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
+            if (tool == TOOL_PENCIL) pencil_move(&pencil, &canvas, cx, cy, currentColor);
+            else                     line_move(&line, &canvas, cx, cy, currentColor);
         }
         if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
+            bool wasActive = pencil.active || line.active;
             pencil_release(&pencil);
+            line_release(&line);
+            if (wasActive) history_end_stroke(&history, &canvas);
         }
 
         renderer_sync_texture(&renderer, &canvas);
@@ -60,11 +101,13 @@ int main(void)
             DrawRectangleLinesEx(cell, 1.0f, (Color){ 255, 255, 0, 200 });
         }
 
-        DrawText(TextFormat("zoom: x%.0f | pos: %d,%d | LMB = draw",
-                 renderer.zoom, cx, cy), 10, 10, 20, LIGHTGRAY);
+        ui_toolbar_draw(&toolbar);
+        DrawText(TextFormat("zoom: x%.0f | pos: %d,%d | 2 fingers = pan, pinch = zoom, Ctrl+Z/Y = undo/redo",
+                 renderer.zoom, cx, cy), 10, 48, 20, LIGHTGRAY);
         EndDrawing();
     }
 
+    history_free(&history);
     renderer_free(&renderer);
     canvas_free(&canvas);
     CloseWindow();

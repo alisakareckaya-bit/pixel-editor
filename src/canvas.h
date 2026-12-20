@@ -17,4 +17,7 @@ bool   canvas_in_bounds(const Canvas *canvas, int x, int y);
 void   canvas_set_pixel(Canvas *canvas, int x, int y, Color color);
 Color  canvas_get_pixel(const Canvas *canvas, int x, int y);
 
+Color *canvas_make_snapshot(const Canvas *canvas);
+void   canvas_apply_snapshot(Canvas *canvas, const Color *snapshot);
+
 #endif
