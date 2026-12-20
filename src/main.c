@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stdio.h>
 #include "raylib.h"
 #include "canvas.h"
 #include "renderer.h"
@@ -9,6 +10,7 @@
 #include "timeline.h"
 #include "colorpicker.h"
 #include "algorithms.h"
+#include "io.h"
 
 #define CANVAS_WIDTH  128
 #define CANVAS_HEIGHT 128
@@ -46,16 +48,19 @@ int main(void)
     ui_toolbar_add_action(&toolbar, UI_ACTION_UNDO);
     ui_toolbar_add_action(&toolbar, UI_ACTION_REDO);
     ui_toolbar_add_action(&toolbar, UI_ACTION_COLOR);
+    ui_toolbar_add_action(&toolbar, UI_ACTION_CLEAR);
     ToolType tool = toolbar.selected;
 
     Color currentColor = RED;
+    int   brushSize = 1;
     float playTimer = 0.0f;
+    char  statusMsg[128] = "";
+    float statusTimer = 0.0f;
     int lastW = GetScreenWidth();
     int lastH = GetScreenHeight();
 
     while (!WindowShouldClose())
     {
-
         if (GetScreenWidth() != lastW || GetScreenHeight() != lastH) {
             lastW = GetScreenWidth();
             lastH = GetScreenHeight();
@@ -70,12 +75,15 @@ int main(void)
         bool inside = canvas_in_bounds(canvas, cx, cy);
 
         toolbar.currentColor = currentColor;
+        toolbar.brushSize    = brushSize;
         toolbar.undoEnabled = history_can_undo(&history) && !anim.playing;
         toolbar.redoEnabled = history_can_redo(&history) && !anim.playing;
         ui_toolbar_update(&toolbar);
         timeline_update(&timeline, &anim);
 
         if (toolbar.selected != tool) tool = toolbar.selected;
+        if (toolbar.sizeDownClicked && brushSize > 1)  brushSize--;
+        if (toolbar.sizeUpClicked   && brushSize < 16) brushSize++;
 
         bool consumeClick = false;
         bool pickerJustOpened = false;
@@ -105,6 +113,28 @@ int main(void)
         if (!anim.playing) {
             if (toolbar.pressedAction == UI_ACTION_UNDO) history_undo(&history, canvas);
             if (toolbar.pressedAction == UI_ACTION_REDO) history_redo(&history, canvas);
+            if (toolbar.pressedAction == UI_ACTION_CLEAR) {
+                history_begin_stroke(&history, canvas);
+                canvas_clear(canvas, BLANK);
+                history_end_stroke(&history, canvas);
+            }
+            if (toolbar.pressedAction == UI_ACTION_SAVE) {
+                bool ok = io_save_png(canvas, "frame_current.png");
+                snprintf(statusMsg, sizeof(statusMsg), ok ? "saved: frame_current.png" : "save failed");
+                statusTimer = 3.0f;
+            }
+            if (toolbar.pressedAction == UI_ACTION_LOAD) {
+                history_begin_stroke(&history, canvas);
+                bool ok = io_load_png(canvas, "frame_current.png");
+                history_end_stroke(&history, canvas);
+                snprintf(statusMsg, sizeof(statusMsg), ok ? "loaded: frame_current.png" : "load failed (no file or size mismatch)");
+                statusTimer = 3.0f;
+            }
+            if (toolbar.pressedAction == UI_ACTION_EXPORT) {
+                bool ok = io_export_frames(&anim, "frame");
+                snprintf(statusMsg, sizeof(statusMsg), ok ? "exported %d frames: frame_01.png ..." : "export failed", anim.count);
+                statusTimer = 3.0f;
+            }
             if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyPressed(KEY_Z)) history_undo(&history, canvas);
             if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyPressed(KEY_Y)) history_redo(&history, canvas);
         }
@@ -178,7 +208,7 @@ int main(void)
         if (canDraw && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
             history_begin_stroke(&history, canvas);
             if (tool == TOOL_PENCIL || tool == TOOL_ERASER) {
-                pencil_press(&pencil, canvas, cx, cy, strokeColor);
+                pencil_press(&pencil, canvas, cx, cy, strokeColor, brushSize);
             } else if (tool == TOOL_FILL) {
                 algo_flood_fill(canvas, cx, cy, currentColor);
                 history_end_stroke(&history, canvas);
@@ -188,7 +218,7 @@ int main(void)
         }
         if (canDraw && IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
             if (tool == TOOL_PENCIL || tool == TOOL_ERASER) {
-                pencil_move(&pencil, canvas, cx, cy, strokeColor);
+                pencil_move(&pencil, canvas, cx, cy, strokeColor, brushSize);
             } else {
                 shape_move(&shape, canvas, cx, cy, currentColor);
             }
@@ -200,6 +230,8 @@ int main(void)
             if (wasActive) history_end_stroke(&history, canvas);
         }
 
+        if (statusTimer > 0.0f) statusTimer -= GetFrameTime();
+
         renderer_sync_texture(&renderer, canvas);
         timeline_sync_frame(&timeline, anim.current, canvas);
 
@@ -208,18 +240,27 @@ int main(void)
         renderer_draw(&renderer, canvas);
 
         if (inside && !anim.playing) {
-            Rectangle cell = { renderer.offset.x + cx * renderer.zoom,
-                               renderer.offset.y + cy * renderer.zoom,
-                               renderer.zoom, renderer.zoom };
+            float bs = (tool == TOOL_PENCIL || tool == TOOL_ERASER) ? (float)brushSize : 1.0f;
+            float half = floorf(bs / 2.0f);
+            Rectangle cell = { renderer.offset.x + (cx - half) * renderer.zoom,
+                               renderer.offset.y + (cy - half) * renderer.zoom,
+                               bs * renderer.zoom, bs * renderer.zoom };
             DrawRectangleLinesEx(cell, 1.0f, (Color){ 255, 255, 0, 200 });
         }
 
         ui_toolbar_draw(&toolbar);
         timeline_draw(&timeline, &anim);
 
-        DrawText(TextFormat("zoom: x%.0f | pos: %d,%d | frame: %d/%d | %s | Ctrl+Z/Y undo/redo",
-                 renderer.zoom, cx, cy, anim.current + 1, anim.count,
-                 anim.playing ? "PLAYING" : "editing"), 10, 48, 20, LIGHTGRAY);
+        DrawText(TextFormat("zoom: x%.0f | pos: %d,%d | brush: %d | frame: %d/%d | %s | Ctrl+Z/Y undo/redo",
+                 renderer.zoom, cx, cy, brushSize, anim.current + 1, anim.count,
+                 anim.playing ? "PLAYING" : "editing"), 10, 76, 20, LIGHTGRAY);
+
+        if (statusTimer > 0.0f) {
+            int tw = MeasureText(statusMsg, 20);
+            DrawText(statusMsg, GetScreenWidth() - tw - 12, 76, 20,
+                     (Color){ 140, 220, 140, 255 });
+        }
+
         colorpicker_draw(&picker);
         EndDrawing();
     }

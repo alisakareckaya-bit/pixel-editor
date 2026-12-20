@@ -1,6 +1,5 @@
 #ifndef UI_H
 #define UI_H
-#define UI_ACTION_COLOR 2
 
 #include <stdbool.h>
 #include "raylib.h"
@@ -12,6 +11,11 @@
 #define UI_ACTION_NONE -1
 #define UI_ACTION_UNDO  0
 #define UI_ACTION_REDO  1
+#define UI_ACTION_COLOR 2
+#define UI_ACTION_CLEAR 3
+#define UI_ACTION_SAVE  4
+#define UI_ACTION_LOAD  5
+#define UI_ACTION_EXPORT 6
 
 typedef enum { UI_BUTTON_TOOL, UI_BUTTON_ACTION } UiButtonKind;
 
@@ -31,6 +35,15 @@ typedef struct {
     bool     undoEnabled;
     bool     redoEnabled;
     Color    currentColor;
+    int      brushSize;
+    Rectangle sizeDownBtn;
+    Rectangle sizeUpBtn;
+    Rectangle sizeLabel;
+    Rectangle saveBtn;
+    Rectangle loadBtn;
+    Rectangle exportBtn;
+    bool     sizeDownClicked;
+    bool     sizeUpClicked;
 } UiToolbar;
 
 UiToolbar ui_toolbar_create(void);

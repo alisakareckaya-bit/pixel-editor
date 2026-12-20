@@ -28,8 +28,8 @@ typedef struct {
     Color   *snapshot;
 } ShapeState;
 
-void pencil_press(PencilState *s, Canvas *canvas, int x, int y, Color color);
-void pencil_move(PencilState *s, Canvas *canvas, int x, int y, Color color);
+void pencil_press(PencilState *s, Canvas *canvas, int x, int y, Color color, int size);
+void pencil_move(PencilState *s, Canvas *canvas, int x, int y, Color color, int size);
 void pencil_release(PencilState *s);
 
 void shape_press(ShapeState *s, ToolType tool, Canvas *canvas, int x, int y);

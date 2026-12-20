@@ -2,20 +2,20 @@
 #include "tools.h"
 #include "algorithms.h"
 
-void pencil_press(PencilState *s, Canvas *canvas, int x, int y, Color color)
+void pencil_press(PencilState *s, Canvas *canvas, int x, int y, Color color, int size)
 {
     s->active = true;
     s->lastX  = x;
     s->lastY  = y;
-    canvas_set_pixel(canvas, x, y, color);
+    algo_brush_stamp(canvas, x, y, color, size);
 }
 
-void pencil_move(PencilState *s, Canvas *canvas, int x, int y, Color color)
+void pencil_move(PencilState *s, Canvas *canvas, int x, int y, Color color, int size)
 {
     if (!s->active) return;
     if (x == s->lastX && y == s->lastY) return;
 
-    algo_line(canvas, s->lastX, s->lastY, x, y, color);
+    algo_brush_line(canvas, s->lastX, s->lastY, x, y, color, size);
     s->lastX = x;
     s->lastY = y;
 }

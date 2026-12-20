@@ -158,3 +158,31 @@ void algo_flood_fill(Canvas *canvas, int x, int y, Color color)
 
     free(stack);
 }
+void algo_brush_stamp(Canvas *canvas, int x, int y, Color color, int size)
+{
+    if (size < 1) size = 1;
+    int half = size / 2;
+    for (int dy = 0; dy < size; dy++) {
+        for (int dx = 0; dx < size; dx++) {
+            canvas_set_pixel(canvas, x - half + dx, y - half + dy, color);
+        }
+    }
+}
+
+void algo_brush_line(Canvas *canvas, int x0, int y0, int x1, int y1, Color color, int size)
+{
+    int dx = abs(x1 - x0);
+    int dy = -abs(y1 - y0);
+    int sx = (x0 < x1) ? 1 : -1;
+    int sy = (y0 < y1) ? 1 : -1;
+    int err = dx + dy;
+
+    for (;;) {
+        algo_brush_stamp(canvas, x0, y0, color, size);
+        if (x0 == x1 && y0 == y1) break;
+
+        int e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x0 += sx; }
+        if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+}
