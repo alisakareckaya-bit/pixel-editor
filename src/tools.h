@@ -6,7 +6,9 @@
 
 typedef enum {
     TOOL_PENCIL,
-    TOOL_LINE
+    TOOL_LINE,
+    TOOL_RECT,
+    TOOL_ELLIPSE
 } ToolType;
 
 typedef struct {
@@ -15,17 +17,18 @@ typedef struct {
 } PencilState;
 
 typedef struct {
-    bool   active;
-    int    startX, startY;
-    Color *snapshot;
-} LineState;
+    bool     active;
+    ToolType tool;
+    int      startX, startY;
+    Color   *snapshot;
+} ShapeState;
 
 void pencil_press(PencilState *s, Canvas *canvas, int x, int y, Color color);
 void pencil_move(PencilState *s, Canvas *canvas, int x, int y, Color color);
 void pencil_release(PencilState *s);
 
-void line_press(LineState *s, Canvas *canvas, int x, int y);
-void line_move(LineState *s, Canvas *canvas, int x, int y, Color color);
-void line_release(LineState *s);
+void shape_press(ShapeState *s, ToolType tool, Canvas *canvas, int x, int y);
+void shape_move(ShapeState *s, Canvas *canvas, int x, int y, Color color);
+void shape_release(ShapeState *s);
 
-#endif
+#endif // TOOLS_H
