@@ -66,3 +66,38 @@ void algo_ellipse_outline(Canvas *canvas, int x0, int y0, int x1, int y1, Color 
         prevY = py;
     }
 }
+
+void algo_flood_fill(Canvas *canvas, int x, int y, Color color)
+{
+    if (!canvas_in_bounds(canvas, x, y)) return;
+
+    Color target = canvas_get_pixel(canvas, x, y);
+    if (color_equals(target, color)) return;
+
+    int capacity = canvas->width * canvas->height;
+    int *stack = (int *)malloc(sizeof(int) * 2 * (size_t)capacity);
+    if (stack == NULL) return;
+
+    int top = 0;
+    stack[top++] = x;
+    stack[top++] = y;
+    canvas_set_pixel(canvas, x, y, color);
+
+    while (top > 0) {
+        int cy = stack[--top];
+        int cx = stack[--top];
+
+        int nx[4] = { cx + 1, cx - 1, cx, cx };
+        int ny[4] = { cy, cy, cy + 1, cy - 1 };
+
+        for (int i = 0; i < 4; i++) {
+            if (!canvas_in_bounds(canvas, nx[i], ny[i])) continue;
+            if (!color_equals(canvas_get_pixel(canvas, nx[i], ny[i]), target)) continue;
+            canvas_set_pixel(canvas, nx[i], ny[i], color);
+            stack[top++] = nx[i];
+            stack[top++] = ny[i];
+        }
+    }
+
+    free(stack);
+}

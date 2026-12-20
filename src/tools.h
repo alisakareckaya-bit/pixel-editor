@@ -8,7 +8,8 @@ typedef enum {
     TOOL_PENCIL,
     TOOL_LINE,
     TOOL_RECT,
-    TOOL_ELLIPSE
+    TOOL_ELLIPSE,
+    TOOL_FILL
 } ToolType;
 
 typedef struct {
@@ -31,4 +32,4 @@ void shape_press(ShapeState *s, ToolType tool, Canvas *canvas, int x, int y);
 void shape_move(ShapeState *s, Canvas *canvas, int x, int y, Color color);
 void shape_release(ShapeState *s);
 
-#endif // TOOLS_H
+#endif

@@ -63,3 +63,7 @@ void canvas_apply_snapshot(Canvas *canvas, const Color *snapshot)
     size_t bytes = (size_t)canvas->width * canvas->height * sizeof(Color);
     memcpy(canvas->pixels, snapshot, bytes);
 }
+bool color_equals(Color a, Color b)
+{
+    return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+}

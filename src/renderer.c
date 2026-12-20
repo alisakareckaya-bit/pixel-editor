@@ -1,3 +1,4 @@
+#include <math.h>
 #include <string.h>
 #include "renderer.h"
 
@@ -7,7 +8,10 @@ Renderer renderer_create(const Canvas *canvas)
     r.image   = GenImageColor(canvas->width, canvas->height, WHITE);
     r.texture = LoadTextureFromImage(r.image);
     SetTextureFilter(r.texture, TEXTURE_FILTER_POINT);
-    r.zoom    = 16.0f;
+    float fitW = (GetScreenWidth()  - 160) / (float)canvas->width;
+    float fitH = (GetScreenHeight() - 160) / (float)canvas->height;
+    r.zoom = floorf(fitW < fitH ? fitW : fitH);
+    if (r.zoom < 1.0f) r.zoom = 1.0f;
 
     r.offset.x = (GetScreenWidth()  - canvas->width  * r.zoom) / 2.0f;
     r.offset.y = (GetScreenHeight() - canvas->height * r.zoom) / 2.0f;

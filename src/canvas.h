@@ -20,4 +20,6 @@ Color  canvas_get_pixel(const Canvas *canvas, int x, int y);
 Color *canvas_make_snapshot(const Canvas *canvas);
 void   canvas_apply_snapshot(Canvas *canvas, const Color *snapshot);
 
+bool color_equals(Color a, Color b);
+
 #endif
