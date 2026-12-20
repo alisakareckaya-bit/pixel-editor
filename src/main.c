@@ -119,21 +119,30 @@ int main(void)
                 history_end_stroke(&history, canvas);
             }
             if (toolbar.pressedAction == UI_ACTION_SAVE) {
-                bool ok = io_save_png(canvas, "frame_current.png");
-                snprintf(statusMsg, sizeof(statusMsg), ok ? "saved: frame_current.png" : "save failed");
-                statusTimer = 3.0f;
+                char path[1024];
+                if (io_dialog_save_png(path, sizeof(path))) {
+                    bool ok = io_save_png(canvas, path);
+                    snprintf(statusMsg, sizeof(statusMsg), ok ? "saved: %s" : "save failed", GetFileName(path));
+                    statusTimer = 3.0f;
+                }
             }
             if (toolbar.pressedAction == UI_ACTION_LOAD) {
-                history_begin_stroke(&history, canvas);
-                bool ok = io_load_png(canvas, "frame_current.png");
-                history_end_stroke(&history, canvas);
-                snprintf(statusMsg, sizeof(statusMsg), ok ? "loaded: frame_current.png" : "load failed (no file or size mismatch)");
-                statusTimer = 3.0f;
+                char path[1024];
+                if (io_dialog_open_png(path, sizeof(path))) {
+                    history_begin_stroke(&history, canvas);
+                    bool ok = io_load_png(canvas, path);
+                    history_end_stroke(&history, canvas);
+                    snprintf(statusMsg, sizeof(statusMsg), ok ? "loaded: %s" : "load failed (size mismatch)", GetFileName(path));
+                    statusTimer = 3.0f;
+                }
             }
             if (toolbar.pressedAction == UI_ACTION_EXPORT) {
-                bool ok = io_export_frames(&anim, "frame");
-                snprintf(statusMsg, sizeof(statusMsg), ok ? "exported %d frames: frame_01.png ..." : "export failed", anim.count);
-                statusTimer = 3.0f;
+                char path[1024];
+                if (io_dialog_save_gif(path, sizeof(path))) {
+                    bool ok = io_export_gif(&anim, path, anim.fps);
+                    snprintf(statusMsg, sizeof(statusMsg), ok ? "GIF saved: %s" : "GIF export failed", GetFileName(path));
+                    statusTimer = 3.0f;
+                }
             }
             if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyPressed(KEY_Z)) history_undo(&history, canvas);
             if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyPressed(KEY_Y)) history_redo(&history, canvas);

@@ -66,7 +66,7 @@ static void ui_toolbar_layout(UiToolbar *tb)
     x2 += tb->saveBtn.width + 6;
     tb->loadBtn   = (Rectangle){ x2, UI_ROW2_Y, (float)MeasureText("Load", 16) + 20, UI_SIZE_BTN };
     x2 += tb->loadBtn.width + 6;
-    tb->exportBtn = (Rectangle){ x2, UI_ROW2_Y, (float)MeasureText("Export", 16) + 20, UI_SIZE_BTN };
+    tb->exportBtn = (Rectangle){ x2, UI_ROW2_Y, (float)MeasureText("GIF", 16) + 20, UI_SIZE_BTN };
 }
 
 void ui_toolbar_update(UiToolbar *tb)
@@ -198,5 +198,5 @@ void ui_toolbar_draw(const UiToolbar *tb)
     ui_draw_small_button(tb->sizeUpBtn, "+", mouse);
     ui_draw_small_button(tb->saveBtn, "Save", mouse);
     ui_draw_small_button(tb->loadBtn, "Load", mouse);
-    ui_draw_small_button(tb->exportBtn, "Export", mouse);
+    ui_draw_small_button(tb->exportBtn, "GIF", mouse);
 }
