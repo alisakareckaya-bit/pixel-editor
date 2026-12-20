@@ -33,15 +33,20 @@ typedef struct {
     unsigned char *data;
     size_t len;
     size_t cap;
+    bool failed;
 } ByteBuf;
 
 static void bb_reserve(ByteBuf *b, size_t extra)
 {
+    if (b->failed) return;
     if (b->len + extra <= b->cap) return;
     size_t nc = b->cap ? b->cap * 2 : 4096;
     while (nc < b->len + extra) nc *= 2;
     unsigned char *nd = (unsigned char *)realloc(b->data, nc);
-    if (nd == NULL) return;
+    if (nd == NULL) {
+        b->failed = true;
+        return;
+    }
     b->data = nd;
     b->cap  = nc;
 }
@@ -49,12 +54,14 @@ static void bb_reserve(ByteBuf *b, size_t extra)
 static void bb_put(ByteBuf *b, unsigned char v)
 {
     bb_reserve(b, 1);
+    if (b->failed) return;
     b->data[b->len++] = v;
 }
 
 static void bb_write(ByteBuf *b, const void *p, size_t n)
 {
     bb_reserve(b, n);
+    if (b->failed) return;
     memcpy(b->data + b->len, p, n);
     b->len += n;
 }
@@ -246,7 +253,7 @@ bool io_export_gif(const Animation *anim, const char *path, int fps)
 
     FILE *file = fopen(path, "wb");
     bool ok = false;
-    if (file != NULL) {
+    if (file != NULL && !out.failed) {
         ok = fwrite(out.data, 1, out.len, file) == out.len;
         fclose(file);
     }
