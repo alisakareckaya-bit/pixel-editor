@@ -20,12 +20,19 @@ void algo_line(Canvas *canvas, int x0, int y0, int x1, int y1, Color color)
     }
 }
 
+static void bounds(int x0, int y0, int x1, int y1,
+                   int *minX, int *maxX, int *minY, int *maxY)
+{
+    *minX = (x0 < x1) ? x0 : x1;
+    *maxX = (x0 > x1) ? x0 : x1;
+    *minY = (y0 < y1) ? y0 : y1;
+    *maxY = (y0 > y1) ? y0 : y1;
+}
+
 void algo_rect_outline(Canvas *canvas, int x0, int y0, int x1, int y1, Color color)
 {
-    int minX = (x0 < x1) ? x0 : x1;
-    int maxX = (x0 > x1) ? x0 : x1;
-    int minY = (y0 < y1) ? y0 : y1;
-    int maxY = (y0 > y1) ? y0 : y1;
+    int minX, maxX, minY, maxY;
+    bounds(x0, y0, x1, y1, &minX, &maxX, &minY, &maxY);
 
     for (int x = minX; x <= maxX; x++) {
         canvas_set_pixel(canvas, x, minY, color);
@@ -39,10 +46,8 @@ void algo_rect_outline(Canvas *canvas, int x0, int y0, int x1, int y1, Color col
 
 void algo_ellipse_outline(Canvas *canvas, int x0, int y0, int x1, int y1, Color color)
 {
-    int minX = (x0 < x1) ? x0 : x1;
-    int maxX = (x0 > x1) ? x0 : x1;
-    int minY = (y0 < y1) ? y0 : y1;
-    int maxY = (y0 > y1) ? y0 : y1;
+    int minX, maxX, minY, maxY;
+    bounds(x0, y0, x1, y1, &minX, &maxX, &minY, &maxY);
 
     int cx = (minX + maxX) / 2;
     int cy = (minY + maxY) / 2;
@@ -64,6 +69,58 @@ void algo_ellipse_outline(Canvas *canvas, int x0, int y0, int x1, int y1, Color 
         algo_line(canvas, prevX, prevY, px, py, color);
         prevX = px;
         prevY = py;
+    }
+}
+
+void algo_triangle_outline(Canvas *canvas, int x0, int y0, int x1, int y1, Color color)
+{
+    int minX, maxX, minY, maxY;
+    bounds(x0, y0, x1, y1, &minX, &maxX, &minY, &maxY);
+    int cx = (minX + maxX) / 2;
+
+    algo_line(canvas, cx, minY, maxX, maxY, color);
+    algo_line(canvas, maxX, maxY, minX, maxY, color);
+    algo_line(canvas, minX, maxY, cx, minY, color);
+}
+
+void algo_diamond_outline(Canvas *canvas, int x0, int y0, int x1, int y1, Color color)
+{
+    int minX, maxX, minY, maxY;
+    bounds(x0, y0, x1, y1, &minX, &maxX, &minY, &maxY);
+    int cx = (minX + maxX) / 2;
+    int cy = (minY + maxY) / 2;
+
+    algo_line(canvas, cx, minY, maxX, cy, color);
+    algo_line(canvas, maxX, cy, cx, maxY, color);
+    algo_line(canvas, cx, maxY, minX, cy, color);
+    algo_line(canvas, minX, cy, cx, minY, color);
+}
+
+void algo_star_outline(Canvas *canvas, int x0, int y0, int x1, int y1, Color color)
+{
+    int minX, maxX, minY, maxY;
+    bounds(x0, y0, x1, y1, &minX, &maxX, &minY, &maxY);
+    int cx = (minX + maxX) / 2;
+    int cy = (minY + maxY) / 2;
+    int rx = (maxX - minX) / 2;
+    int ry = (maxY - minY) / 2;
+
+    if (rx == 0 || ry == 0) {
+        algo_line(canvas, minX, cy, maxX, cy, color);
+        algo_line(canvas, cx, minY, cx, maxY, color);
+        return;
+    }
+
+    int px[10], py[10];
+    for (int i = 0; i < 10; i++) {
+        double angle = -PI / 2.0 + i * PI / 5.0;
+        double k = (i % 2 == 0) ? 1.0 : 0.4;
+        px[i] = cx + (int)lround(rx * k * cos(angle));
+        py[i] = cy + (int)lround(ry * k * sin(angle));
+    }
+    for (int i = 0; i < 10; i++) {
+        int j = (i + 1) % 10;
+        algo_line(canvas, px[i], py[i], px[j], py[j], color);
     }
 }
 

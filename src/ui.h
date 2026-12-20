@@ -6,7 +6,7 @@
 #include "raylib.h"
 #include "tools.h"
 
-#define UI_TOOLBAR_MAX_BUTTONS 10
+#define UI_TOOLBAR_MAX_BUTTONS 16
 #define UI_BUTTON_HEIGHT 32
 
 #define UI_ACTION_NONE -1

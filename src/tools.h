@@ -6,9 +6,13 @@
 
 typedef enum {
     TOOL_PENCIL,
+    TOOL_ERASER,
     TOOL_LINE,
     TOOL_RECT,
     TOOL_ELLIPSE,
+    TOOL_TRIANGLE,
+    TOOL_DIAMOND,
+    TOOL_STAR,
     TOOL_FILL
 } ToolType;
 

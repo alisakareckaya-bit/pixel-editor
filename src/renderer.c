@@ -5,9 +5,22 @@
 Renderer renderer_create(const Canvas *canvas)
 {
     Renderer r = { 0 };
-    r.image   = GenImageColor(canvas->width, canvas->height, WHITE);
+    r.image   = GenImageColor(canvas->width, canvas->height, BLANK);
     r.texture = LoadTextureFromImage(r.image);
     SetTextureFilter(r.texture, TEXTURE_FILTER_POINT);
+
+    Image checkerImg = GenImageColor(canvas->width, canvas->height, WHITE);
+    for (int y = 0; y < canvas->height; y++) {
+        for (int x = 0; x < canvas->width; x++) {
+            Color c = ((x + y) % 2 == 0) ? (Color){ 204, 204, 204, 255 }
+                                       : (Color){ 255, 255, 255, 255 };
+            ImageDrawPixel(&checkerImg, x, y, c);
+        }
+    }
+    r.checker = LoadTextureFromImage(checkerImg);
+    UnloadImage(checkerImg);
+    SetTextureFilter(r.checker, TEXTURE_FILTER_POINT);
+
     float fitW = (GetScreenWidth()  - 160) / (float)canvas->width;
     float fitH = (GetScreenHeight() - 160) / (float)canvas->height;
     r.zoom = floorf(fitW < fitH ? fitW : fitH);
@@ -21,6 +34,7 @@ Renderer renderer_create(const Canvas *canvas)
 void renderer_free(Renderer *renderer)
 {
     UnloadTexture(renderer->texture);
+    UnloadTexture(renderer->checker);
     UnloadImage(renderer->image);
 }
 
@@ -37,6 +51,7 @@ void renderer_draw(const Renderer *renderer, const Canvas *canvas)
     Rectangle dest = { renderer->offset.x, renderer->offset.y,
                        canvas->width * renderer->zoom,
                        canvas->height * renderer->zoom };
+    DrawTexturePro(renderer->checker, src, dest, (Vector2){ 0, 0 }, 0.0f, WHITE);
     DrawTexturePro(renderer->texture, src, dest, (Vector2){ 0, 0 }, 0.0f, WHITE);
 }
 

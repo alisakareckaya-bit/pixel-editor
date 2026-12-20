@@ -33,7 +33,7 @@ bool animation_add_frame(Animation *anim)
     if (anim->count >= FRAMES_MAX) return false;
 
     const Canvas *src = animation_current(anim);
-    Canvas copy = canvas_create(src->width, src->height, WHITE);
+    Canvas copy = canvas_create(src->width, src->height, BLANK);
     if (copy.pixels == NULL) return false;
 
     for (int i = 0; i < src->width * src->height; i++) {

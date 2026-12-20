@@ -15,10 +15,13 @@
 
 int main(void)
 {
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(1000, 700, "Pixel Editor");
+    SetWindowSize(GetMonitorWidth(0) - 80, GetMonitorHeight(0) - 120);
+    SetWindowPosition(40, 40);
     SetTargetFPS(60);
 
-    Animation anim = animation_create(CANVAS_WIDTH, CANVAS_HEIGHT, WHITE);
+    Animation anim = animation_create(CANVAS_WIDTH, CANVAS_HEIGHT, BLANK);
     if (anim.frames[0].pixels == NULL) return 1;
 
     Canvas     *canvas   = animation_current(&anim);
@@ -31,11 +34,15 @@ int main(void)
     timeline_sync_frame(&timeline, 0, canvas);
 
     UiToolbar toolbar = ui_toolbar_create();
-    ui_toolbar_add_tool(&toolbar, TOOL_PENCIL,  "Pencil");
-    ui_toolbar_add_tool(&toolbar, TOOL_LINE,    "Line");
-    ui_toolbar_add_tool(&toolbar, TOOL_RECT,    "Rect");
-    ui_toolbar_add_tool(&toolbar, TOOL_ELLIPSE, "Ellipse");
-    ui_toolbar_add_tool(&toolbar, TOOL_FILL,    "Fill");
+    ui_toolbar_add_tool(&toolbar, TOOL_PENCIL,   "Pencil");
+    ui_toolbar_add_tool(&toolbar, TOOL_ERASER,   "Eraser");
+    ui_toolbar_add_tool(&toolbar, TOOL_LINE,     "Line");
+    ui_toolbar_add_tool(&toolbar, TOOL_RECT,     "Rect");
+    ui_toolbar_add_tool(&toolbar, TOOL_ELLIPSE,  "Ellipse");
+    ui_toolbar_add_tool(&toolbar, TOOL_TRIANGLE, "Tri");
+    ui_toolbar_add_tool(&toolbar, TOOL_DIAMOND,  "Diamond");
+    ui_toolbar_add_tool(&toolbar, TOOL_STAR,     "Star");
+    ui_toolbar_add_tool(&toolbar, TOOL_FILL,     "Fill");
     ui_toolbar_add_action(&toolbar, UI_ACTION_UNDO);
     ui_toolbar_add_action(&toolbar, UI_ACTION_REDO);
     ui_toolbar_add_action(&toolbar, UI_ACTION_COLOR);
@@ -43,9 +50,19 @@ int main(void)
 
     Color currentColor = RED;
     float playTimer = 0.0f;
+    int lastW = GetScreenWidth();
+    int lastH = GetScreenHeight();
 
     while (!WindowShouldClose())
     {
+
+        if (GetScreenWidth() != lastW || GetScreenHeight() != lastH) {
+            lastW = GetScreenWidth();
+            lastH = GetScreenHeight();
+            renderer.offset.x = (lastW - canvas->width  * renderer.zoom) / 2.0f;
+            renderer.offset.y = (lastH - canvas->height * renderer.zoom) / 2.0f;
+        }
+
         Vector2 mouseScreen  = GetMousePosition();
         Vector2 mouseCanvasF = renderer_screen_to_canvas(&renderer, mouseScreen);
         int  cx     = (int)floorf(mouseCanvasF.x);
@@ -156,10 +173,12 @@ int main(void)
                        !consumeClick && !anim.playing &&
                        !(picker.open && picker.hovered);
 
+        Color strokeColor = (tool == TOOL_ERASER) ? BLANK : currentColor;
+
         if (canDraw && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
             history_begin_stroke(&history, canvas);
-            if (tool == TOOL_PENCIL) {
-                pencil_press(&pencil, canvas, cx, cy, currentColor);
+            if (tool == TOOL_PENCIL || tool == TOOL_ERASER) {
+                pencil_press(&pencil, canvas, cx, cy, strokeColor);
             } else if (tool == TOOL_FILL) {
                 algo_flood_fill(canvas, cx, cy, currentColor);
                 history_end_stroke(&history, canvas);
@@ -168,8 +187,11 @@ int main(void)
             }
         }
         if (canDraw && IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
-            if (tool == TOOL_PENCIL) pencil_move(&pencil, canvas, cx, cy, currentColor);
-            else                     shape_move(&shape, canvas, cx, cy, currentColor);
+            if (tool == TOOL_PENCIL || tool == TOOL_ERASER) {
+                pencil_move(&pencil, canvas, cx, cy, strokeColor);
+            } else {
+                shape_move(&shape, canvas, cx, cy, currentColor);
+            }
         }
         if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
             bool wasActive = pencil.active || shape.active;
@@ -195,10 +217,9 @@ int main(void)
         ui_toolbar_draw(&toolbar);
         timeline_draw(&timeline, &anim);
 
-        DrawText(TextFormat("zoom: x%.0f | pos: %d,%d | frame: %d/%d | %s | Ctrl+Z/Y = undo/redo",
+        DrawText(TextFormat("zoom: x%.0f | pos: %d,%d | frame: %d/%d | %s | Ctrl+Z/Y undo/redo",
                  renderer.zoom, cx, cy, anim.current + 1, anim.count,
                  anim.playing ? "PLAYING" : "editing"), 10, 48, 20, LIGHTGRAY);
-
         colorpicker_draw(&picker);
         EndDrawing();
     }

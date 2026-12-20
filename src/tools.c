@@ -2,8 +2,6 @@
 #include "tools.h"
 #include "algorithms.h"
 
-
-
 void pencil_press(PencilState *s, Canvas *canvas, int x, int y, Color color)
 {
     s->active = true;
@@ -27,7 +25,6 @@ void pencil_release(PencilState *s)
     s->active = false;
 }
 
-
 void shape_press(ShapeState *s, ToolType tool, Canvas *canvas, int x, int y)
 {
     s->active   = true;
@@ -41,7 +38,7 @@ void shape_move(ShapeState *s, Canvas *canvas, int x, int y, Color color)
 {
     if (!s->active || s->snapshot == NULL) return;
 
-    canvas_apply_snapshot(canvas, s->snapshot);   /* стереть старое превью */
+    canvas_apply_snapshot(canvas, s->snapshot);
 
     switch (s->tool) {
         case TOOL_LINE:
@@ -52,6 +49,15 @@ void shape_move(ShapeState *s, Canvas *canvas, int x, int y, Color color)
             break;
         case TOOL_ELLIPSE:
             algo_ellipse_outline(canvas, s->startX, s->startY, x, y, color);
+            break;
+        case TOOL_TRIANGLE:
+            algo_triangle_outline(canvas, s->startX, s->startY, x, y, color);
+            break;
+        case TOOL_DIAMOND:
+            algo_diamond_outline(canvas, s->startX, s->startY, x, y, color);
+            break;
+        case TOOL_STAR:
+            algo_star_outline(canvas, s->startX, s->startY, x, y, color);
             break;
         default:
             break;

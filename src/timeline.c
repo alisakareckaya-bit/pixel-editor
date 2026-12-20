@@ -13,7 +13,7 @@ Timeline timeline_create(int width, int height)
     t.clickedFrame = -1;
 
     for (int i = 0; i < FRAMES_MAX; i++) {
-        Image img = GenImageColor(width, height, WHITE);
+        Image img = GenImageColor(width, height, BLANK);
         t.thumbs[i] = LoadTextureFromImage(img);
         UnloadImage(img);
         SetTextureFilter(t.thumbs[i], TEXTURE_FILTER_POINT);
